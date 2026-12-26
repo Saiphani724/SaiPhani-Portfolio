@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useScroll, useSpring } from "framer-motion";
 import { profile, stats, interests, experience, projects, projectCats, achievements, skills, education } from "./data.js";
-import { scroll } from "./Scene.jsx";
+import { sceneState, SCENES, SECTION_SCENE } from "./state.js";
 
 const Scene = lazy(() => import("./Scene.jsx"));
 
@@ -49,24 +49,48 @@ export default function App() {
   const [cat, setCat] = useState("all");
   const shown = projects.filter((p) => cat === "all" || p.cat === cat);
 
+  const [active, setActive] = useState(0);
+
+  // The section crossing the middle of the viewport picks the 3D scene and background.
   useEffect(() => {
-    const on = () => {
-      const max = document.documentElement.scrollHeight - innerHeight;
-      scroll.y = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
-    };
-    on();
-    addEventListener("scroll", on, { passive: true });
-    return () => removeEventListener("scroll", on);
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          if (!e.isIntersecting) continue;
+          const s = SECTION_SCENE[e.target.id] ?? 0;
+          sceneState.active = s;
+          setActive(s);
+        }
+      },
+      { rootMargin: "-45% 0px -45% 0px" }
+    );
+    document.querySelectorAll("main section[id]").forEach((el) => io.observe(el));
+    return () => io.disconnect();
   }, []);
 
   return (
     <>
+      <div className="bg" aria-hidden="true">
+        {SCENES.map((_, k) => (
+          <i key={k} className={`s${k}`} style={{ opacity: active === k ? 1 : 0 }} />
+        ))}
+      </div>
       <div className="canvas" aria-hidden="true">
         <Suspense fallback={null}>
           <Scene />
         </Suspense>
       </div>
       <motion.div className="progress" style={{ scaleX: bar }} />
+
+      <aside className={`hud s${active}`} aria-live="polite">
+        <AnimatePresence mode="wait">
+          <motion.div key={active} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.35 }}>
+            <span className="kicker">In the background · {active + 1}/{SCENES.length}</span>
+            <strong>{SCENES[active].title}</strong>
+            <p>{SCENES[active].text}</p>
+          </motion.div>
+        </AnimatePresence>
+      </aside>
 
       <nav className="nav">
         <a href="#top" className="logo">SP<span>.</span></a>
@@ -80,7 +104,10 @@ export default function App() {
       <main>
         <section id="top" className="hero">
           <motion.div {...fade} className="hero-text">
-            <span className="kicker">{profile.role}</span>
+            <div className="who">
+              <img src="/me.jpg" alt="Sai Phani" className="avatar" />
+              <span className="kicker">{profile.role}</span>
+            </div>
             <h1>
               Sai Phani
               <br />
@@ -92,7 +119,7 @@ export default function App() {
               <a className="btn" href={`mailto:${profile.email}`}>Say hello</a>
             </div>
           </motion.div>
-          <motion.img {...fade} transition={{ ...fade.transition, delay: 0.2 }} src="/me.jpg" alt="Sai Phani" className="portrait" />
+          <div className="hero-space" aria-hidden="true" />
           <div className="scrollhint">scroll</div>
         </section>
 

@@ -1,90 +1,343 @@
-import { useMemo, useRef } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
-import { Float, MeshDistortMaterial, Sparkles } from "@react-three/drei";
+import { Html } from "@react-three/drei";
 import * as THREE from "three";
+import { sceneState } from "./state.js";
 
-// Scroll progress (0..1) is shared through a mutable ref to avoid React re-renders.
-export const scroll = { y: 0 };
+// ~120 nodes morph between three formations, each a picture of real work:
+// 0 agents + MCP tools, 1 multi-region rolling deployment, 2 neural-net forward pass.
+const N = 120;
+const TOOLS = ["logs", "alarms", "code diff", "knowledge base", "SQL", "deploy", "metrics", "tickets"];
+const LAYERS = [6, 12, 16, 12, 6, 3];
+const REGIONS = 5;
+const HOSTS = 16;
 
-function Network({ count = 70, radius = 3.2 }) {
-  const group = useRef();
-  const { points, lines } = useMemo(() => {
-    const pts = [];
-    for (let i = 0; i < count; i++) {
-      const v = new THREE.Vector3().randomDirection().multiplyScalar(radius * (0.6 + Math.random() * 0.5));
-      pts.push(v);
+const reduced = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function rng(seed) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function blank() {
+  return {
+    pos: new Float32Array(N * 3),
+    size: new Float32Array(N),
+    kind: new Uint8Array(N),
+    meta: new Int16Array(N).fill(-1), // agents: tool #, infra: region*HOSTS+host, neural: layer
+    edges: [],
+    labels: [],
+  };
+}
+
+const at = (f, i) => [f.pos[i * 3], f.pos[i * 3 + 1], f.pos[i * 3 + 2]];
+function put(f, i, x, y, z, s, k, m = -1) {
+  f.pos.set([x, y, z], i * 3);
+  f.size[i] = s;
+  f.kind[i] = k;
+  f.meta[i] = m;
+}
+
+function buildAgents() {
+  const f = blank();
+  const r = rng(3);
+  put(f, 0, 0, 0, 0, 0.36, 0);
+  f.labels.push({ text: "agent", pos: [0, -0.7, 0] });
+  TOOLS.forEach((name, j) => {
+    const a = (j / TOOLS.length) * Math.PI * 2;
+    const i = j + 1;
+    put(f, i, Math.cos(a) * 2.6, Math.sin(a * 2) * 0.7, Math.sin(a) * 2.6, 0.14, 1, j);
+    f.edges.push([0, i]);
+    const [x, y, z] = at(f, i);
+    f.labels.push({ text: name, pos: [x * 1.16, y + 0.32, z * 1.16] });
+  });
+  const start = TOOLS.length + 1;
+  const M = N - start;
+  for (let i = start; i < N; i++) {
+    const k = i - start;
+    const y = 1 - ((k + 0.5) / M) * 2;
+    const rad = Math.sqrt(1 - y * y);
+    const th = k * 2.39996;
+    const R = 4 + r() * 0.7;
+    put(f, i, Math.cos(th) * rad * R, y * R * 0.75, Math.sin(th) * rad * R, 0.035, 2);
+    if (r() < 0.35) {
+      let best = 1;
+      let bd = Infinity;
+      for (let t = 1; t <= TOOLS.length; t++) {
+        const d = new THREE.Vector3(...at(f, t)).distanceTo(new THREE.Vector3(...at(f, i)));
+        if (d < bd) [bd, best] = [d, t];
+      }
+      f.edges.push([best, i]);
     }
-    const seg = [];
-    for (let i = 0; i < count; i++)
-      for (let j = i + 1; j < count; j++)
-        if (pts[i].distanceTo(pts[j]) < 1.6) seg.push(pts[i], pts[j]);
-    const pArr = new Float32Array(pts.flatMap((p) => [p.x, p.y, p.z]));
-    const lGeo = new THREE.BufferGeometry().setFromPoints(seg);
-    return { points: pArr, lines: lGeo };
-  }, [count, radius]);
+  }
+  return f;
+}
 
-  useFrame((state, dt) => {
+function buildInfra() {
+  const f = blank();
+  put(f, 0, 0, 0, 0, 0.28, 0);
+  f.labels.push({ text: "control plane", pos: [0, -0.62, 0] });
+  for (let k = 0; k < REGIONS; k++) {
+    const a = (k / REGIONS) * Math.PI * 2 + 0.3;
+    const hub = 1 + k;
+    put(f, hub, Math.cos(a) * 1.9, 0, Math.sin(a) * 1.9, 0.11, 1, k);
+    f.edges.push([0, hub]);
+    const c = new THREE.Vector3(Math.cos(a) * 3.3, 0, Math.sin(a) * 3.3);
+    const tan = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a));
+    for (let h = 0; h < HOSTS; h++) {
+      const gx = h % 4;
+      const gy = Math.floor(h / 4);
+      const p = c.clone().addScaledVector(tan, (gx - 1.5) * 0.34).add(new THREE.Vector3(0, (1.5 - gy) * 0.34, 0));
+      const i = 1 + REGIONS + k * HOSTS + h;
+      put(f, i, p.x, p.y, p.z, 0.08, 3, k * HOSTS + h);
+      f.edges.push([hub, i]);
+    }
+    f.labels.push({ text: `region ${k + 1}`, pos: [c.x * 1.12, 0.95, c.z * 1.12] });
+  }
+  const start = 1 + REGIONS + REGIONS * HOSTS;
+  const Q = N - start;
+  for (let i = start; i < N; i++) {
+    const a = ((i - start) / Q) * Math.PI * 2;
+    put(f, i, Math.cos(a) * 1.05, Math.sin(a * 3) * 0.06, Math.sin(a) * 1.05, 0.035, 4);
+  }
+  f.labels.push({ text: "queue", pos: [0, 0.32, 1.25] });
+  return f;
+}
+
+function buildNeural() {
+  const f = blank();
+  const r = rng(9);
+  const L = LAYERS.length;
+  let i = 0;
+  const layerIdx = [];
+  LAYERS.forEach((count, l) => {
+    const x = -3.4 + (l * 6.8) / (L - 1);
+    const rad = 0.2 + count * 0.12;
+    const ids = [];
+    for (let j = 0; j < count; j++) {
+      const a = (j / count) * Math.PI * 2;
+      put(f, i, x, Math.cos(a) * rad, Math.sin(a) * rad, 0.09, 0, l);
+      ids.push(i++);
+    }
+    layerIdx.push(ids);
+  });
+  for (let l = 0; l < L - 1; l++) for (const a of layerIdx[l]) for (const b of layerIdx[l + 1]) f.edges.push([a, b]);
+  for (; i < N; i++) put(f, i, (r() - 0.5) * 11, (r() - 0.5) * 6, (r() - 0.5) * 6, 0.025, 2);
+  f.labels.push({ text: "input", pos: [-3.4, -1.35, 0] });
+  f.labels.push({ text: "output", pos: [3.4, -0.95, 0] });
+  return f;
+}
+
+const C = (h) => new THREE.Color(h);
+const PAL = [
+  { k: [C("#5eead4"), C("#a5b4fc"), C("#475569")], line: "#5eead4", lineOp: 0.32, pkt: "#ecfeff" },
+  { k: [C("#fbbf24"), C("#5eead4"), C("#475569"), C("#334155"), C("#a5b4fc")], lit: C("#fbbf24"), line: "#fbbf24", lineOp: 0.2, pkt: "#fde68a" },
+  { k: [C("#7c3aed"), C("#7c3aed"), C("#475569")], hot: C("#f5d0fe"), line: "#c084fc", lineOp: 0.09, pkt: "#fae8ff" },
+];
+const WHITE = C("#ffffff");
+const PACKETS = 30;
+const wrap = (a) => ((((a + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) - Math.PI;
+
+function World() {
+  const F = useMemo(() => [buildAgents(), buildInfra(), buildNeural()], []);
+  const group = useRef();
+  const mesh = useRef();
+  const lineMats = [useRef(), useRef(), useRef()];
+  const pktMats = [useRef(), useRef(), useRef()];
+  const labels = useRef({});
+
+  const cur = useMemo(
+    () => ({ pos: F[0].pos.slice(), size: F[0].size.slice(), col: new Float32Array(N * 3).fill(0.3), w: [1, 0, 0] }),
+    [F]
+  );
+  const tmp = useMemo(() => ({ o: new THREE.Object3D(), c: new THREE.Color(), c2: new THREE.Color() }), []);
+
+  const edgeGeos = useMemo(
+    () =>
+      F.map((f) => {
+        const arr = new Float32Array(f.edges.length * 6);
+        f.edges.forEach(([a, b], k) => {
+          arr.set(at(f, a), k * 6);
+          arr.set(at(f, b), k * 6 + 3);
+        });
+        const g = new THREE.BufferGeometry();
+        g.setAttribute("position", new THREE.BufferAttribute(arr, 3));
+        return g;
+      }),
+    [F]
+  );
+
+  const packets = useMemo(
+    () =>
+      F.map((f, fi) => {
+        const r = rng(20 + fi);
+        return Array.from({ length: PACKETS }, () => ({ e: Math.floor(r() * f.edges.length), t: r(), v: 0.3 + r() * 0.5 }));
+      }),
+    [F]
+  );
+  const pktGeos = useMemo(
+    () =>
+      F.map(() => {
+        const g = new THREE.BufferGeometry();
+        g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(PACKETS * 3), 3));
+        return g;
+      }),
+    [F]
+  );
+
+  // Agents send most packets between the hub and its tools; other scenes use any edge.
+  const pickEdge = (k) => (k === 0 && Math.random() < 0.7 ? Math.floor(Math.random() * TOOLS.length) : Math.floor(Math.random() * F[k].edges.length));
+
+  useLayoutEffect(() => {
+    for (let i = 0; i < N; i++) mesh.current.setColorAt(i, tmp.c.setRGB(0.3, 0.3, 0.3));
+    mesh.current.instanceColor.needsUpdate = true;
+  }, [tmp]);
+
+  useFrame((state, rawDt) => {
+    const speed = reduced ? 0.2 : 1;
+    const dt = Math.min(rawDt, 0.05) * speed;
+    const t = state.clock.elapsedTime * speed;
+    const A = sceneState.active;
+    const f = F[A];
+    const pal = PAL[A];
+
+    for (let k = 0; k < 3; k++) cur.w[k] += ((k === A ? 1 : 0) - cur.w[k]) * Math.min(1, dt * 2);
+
+    for (let i = 0; i < N; i++) {
+      const s = Math.min(1, dt * (2 + (i % 9) * 0.22));
+      for (let d = 0; d < 3; d++) cur.pos[i * 3 + d] += (f.pos[i * 3 + d] - cur.pos[i * 3 + d]) * s;
+
+      const kind = f.kind[i];
+      const m = f.meta[i];
+      let size = f.size[i];
+      tmp.c.copy(pal.k[kind] || pal.k[0]);
+
+      if (A === 0) {
+        if (kind === 0) size *= 1 + Math.sin(t * 2) * 0.06;
+        if (kind === 1) tmp.c.lerp(WHITE, 0.35 * (0.5 + 0.5 * Math.sin(t * 2.2 + m * 1.3)));
+      } else if (A === 1 && kind === 3) {
+        // Each region's rack fills host by host, staggered across regions: a rolling deployment.
+        const region = Math.floor(m / HOSTS);
+        const host = m % HOSTS;
+        const p = ((t * 0.2 + region * 0.23) % 1.35) * HOSTS;
+        const lit = host < p ? 1 : 0;
+        const deploying = Math.abs(host - p) < 1 ? 1 : 0;
+        tmp.c.lerp(pal.lit, lit * 0.85);
+        size *= 1 + deploying * 0.6;
+      } else if (A === 2 && kind === 0) {
+        const front = ((t * 0.7) % (LAYERS.length + 1.5)) - 0.5;
+        const I = Math.exp(-((m - front) ** 2) * 1.6);
+        tmp.c.lerp(pal.hot, I);
+        size *= 1 + I * 0.55;
+      }
+
+      cur.size[i] += (size - cur.size[i]) * s;
+      cur.col[i * 3] += (tmp.c.r - cur.col[i * 3]) * s;
+      cur.col[i * 3 + 1] += (tmp.c.g - cur.col[i * 3 + 1]) * s;
+      cur.col[i * 3 + 2] += (tmp.c.b - cur.col[i * 3 + 2]) * s;
+
+      tmp.o.position.set(cur.pos[i * 3], cur.pos[i * 3 + 1], cur.pos[i * 3 + 2]);
+      tmp.o.scale.setScalar(cur.size[i]);
+      tmp.o.updateMatrix();
+      mesh.current.setMatrixAt(i, tmp.o.matrix);
+      mesh.current.setColorAt(i, tmp.c2.setRGB(cur.col[i * 3], cur.col[i * 3 + 1], cur.col[i * 3 + 2]));
+    }
+    mesh.current.instanceMatrix.needsUpdate = true;
+    mesh.current.instanceColor.needsUpdate = true;
+
+    for (let k = 0; k < 3; k++) {
+      const vis = cur.w[k] ** 3;
+      lineMats[k].current.opacity = vis * PAL[k].lineOp;
+      pktMats[k].current.opacity = vis;
+      if (vis < 0.01) continue;
+      const arr = pktGeos[k].attributes.position.array;
+      const ff = F[k];
+      packets[k].forEach((p, j) => {
+        p.t += dt * p.v;
+        if (p.t > 1) {
+          p.t = 0;
+          p.e = pickEdge(k);
+        }
+        const [a, b] = ff.edges[p.e];
+        for (let d = 0; d < 3; d++) arr[j * 3 + d] = ff.pos[a * 3 + d] + (ff.pos[b * 3 + d] - ff.pos[a * 3 + d]) * p.t;
+      });
+      pktGeos[k].attributes.position.needsUpdate = true;
+    }
+
+    for (const { el, k } of Object.values(labels.current)) if (el) el.style.opacity = String(cur.w[k] ** 5);
+
+    // Placement: scene sits right of the text on wide screens, centred and smaller on phones.
     const g = group.current;
-    g.rotation.y += dt * 0.08;
-    g.rotation.x = THREE.MathUtils.lerp(g.rotation.x, state.pointer.y * 0.25 + scroll.y * 1.2, 0.05);
-    g.rotation.z = THREE.MathUtils.lerp(g.rotation.z, state.pointer.x * 0.15, 0.05);
+    const wide = state.size.width / state.size.height > 1.1;
+    const tx = wide ? 2.4 : 0;
+    const ty = wide ? 0 : 0.9;
+    const ts = wide ? 0.95 : 0.62;
+    g.position.x += (tx - g.position.x) * dt * 3;
+    g.position.y += (ty - g.position.y) * dt * 3;
+    g.scale.setScalar(g.scale.x + (ts - g.scale.x) * dt * 3);
+
+    if (A === 2) {
+      g.rotation.y = wrap(g.rotation.y);
+      g.rotation.y += (Math.sin(t * 0.25) * 0.35 - 0.3 - g.rotation.y) * dt * 1.5;
+    } else {
+      g.rotation.y += dt * 0.12;
+    }
+    g.rotation.x += ((A === 1 ? 0.38 : 0.16) + state.pointer.y * 0.12 - g.rotation.x) * dt * 2;
+
+    const cam = state.camera;
+    cam.position.x += (state.pointer.x * 0.7 - cam.position.x) * dt * 2;
+    cam.lookAt(0, 0, 0);
   });
 
   return (
     <group ref={group}>
-      <points>
-        <bufferGeometry>
-          <bufferAttribute attach="attributes-position" array={points} count={points.length / 3} itemSize={3} />
-        </bufferGeometry>
-        <pointsMaterial color="#8be9fd" size={0.06} sizeAttenuation transparent opacity={0.9} />
-      </points>
-      <lineSegments geometry={lines}>
-        <lineBasicMaterial color="#7c5cff" transparent opacity={0.25} />
-      </lineSegments>
+      <instancedMesh ref={mesh} args={[null, null, N]}>
+        <sphereGeometry args={[1, 20, 20]} />
+        <meshBasicMaterial toneMapped={false} />
+      </instancedMesh>
+      {edgeGeos.map((g, k) => (
+        <lineSegments key={`l${k}`} geometry={g}>
+          <lineBasicMaterial ref={lineMats[k]} color={PAL[k].line} transparent opacity={0} depthWrite={false} />
+        </lineSegments>
+      ))}
+      {pktGeos.map((g, k) => (
+        <points key={`p${k}`} geometry={g}>
+          <pointsMaterial ref={pktMats[k]} color={PAL[k].pkt} size={0.11} sizeAttenuation transparent opacity={0} depthWrite={false} blending={THREE.AdditiveBlending} />
+        </points>
+      ))}
+      {F.map((f, k) =>
+        f.labels.map((lb, j) => (
+          <Html key={`${k}-${j}`} position={lb.pos} center style={{ pointerEvents: "none" }}>
+            <span
+              className={`label3d s${k}`}
+              style={{ opacity: 0 }}
+              ref={(el) => {
+                labels.current[`${k}-${j}`] = { el, k };
+              }}
+            >
+              {lb.text}
+            </span>
+          </Html>
+        ))
+      )}
     </group>
   );
 }
 
-function Core() {
-  const mesh = useRef();
-  useFrame((state, dt) => {
-    mesh.current.rotation.y += dt * 0.3;
-    const s = 1 + Math.sin(state.clock.elapsedTime * 1.2) * 0.03;
-    mesh.current.scale.setScalar(s * (1 - scroll.y * 0.35));
-  });
-  return (
-    <Float speed={1.5} rotationIntensity={0.4} floatIntensity={0.8}>
-      <mesh ref={mesh}>
-        <icosahedronGeometry args={[1.1, 24]} />
-        <MeshDistortMaterial color="#5b3df5" emissive="#1b1066" roughness={0.15} metalness={0.8} distort={0.38} speed={1.6} />
-      </mesh>
-    </Float>
-  );
-}
-
-function Rig() {
-  useFrame((state) => {
-    const cam = state.camera;
-    const tx = state.pointer.x * 0.6;
-    const ty = state.pointer.y * 0.4;
-    cam.position.x = THREE.MathUtils.lerp(cam.position.x, tx + Math.sin(scroll.y * Math.PI * 2) * 1.5, 0.04);
-    cam.position.y = THREE.MathUtils.lerp(cam.position.y, ty - scroll.y * 1.5, 0.04);
-    cam.position.z = THREE.MathUtils.lerp(cam.position.z, 7 + scroll.y * 3, 0.04);
-    cam.lookAt(0, 0, 0);
-  });
-  return null;
-}
-
 export default function Scene() {
   return (
-    <Canvas camera={{ position: [0, 0, 7], fov: 50 }} dpr={[1, 1.75]} gl={{ antialias: true, alpha: true }}>
-      <ambientLight intensity={0.4} />
-      <pointLight position={[5, 5, 5]} intensity={60} color="#8be9fd" />
-      <pointLight position={[-6, -3, 2]} intensity={50} color="#ff5cc8" />
-      <Core />
-      <Network />
-      <Sparkles count={120} scale={14} size={2} speed={0.3} color="#ffffff" opacity={0.5} />
-      <Rig />
+    <Canvas
+      camera={{ position: [0, 1.1, 9.5], fov: 45 }}
+      dpr={[1, 1.75]}
+      gl={{ antialias: true, alpha: true }}
+      eventSource={document.getElementById("root")}
+      eventPrefix="client"
+    >
+      <World />
     </Canvas>
   );
 }

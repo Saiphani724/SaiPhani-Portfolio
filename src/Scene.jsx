@@ -399,7 +399,7 @@ function World() {
               if (lb.node != null) e.off = [0, 1, 2].map((d) => lb.pos[d] - f.pos[lb.node * 3 + d]);
             }}
           >
-          <Html center style={{ pointerEvents: "none" }}>
+          <Html center portal={{ current: document.querySelector(".canvas") }} style={{ pointerEvents: "none" }}>
             <span
               className={`label3d s${k}`}
               style={{ opacity: 0 }}

@@ -16,7 +16,7 @@ const REGIONS = 5;
 const HOSTS = 16;
 const PACKETS = 30;
 // Interest ring: a tall ellipse so it fits beside the hero text.
-const RX = 2.1;
+const RX = 2.8; // wider ring in the geometry itself, so nodes stay round
 const RY = 3.1;
 const LABEL_HALF = 1.05; // approx half-width of the longest label, in world units
 
@@ -327,11 +327,13 @@ function World() {
       const right = W - 0.1;
       const avail = Math.max(0, right - left);
       // Width: use the free space (wider ring allowed). Height: stay clear of the fixed nav.
-      sx = THREE.MathUtils.clamp((avail / 2 - LABEL_HALF - 0.15) / (RX * 1.13), 0.35, 1.3);
+      sx = THREE.MathUtils.clamp((avail / 2 - LABEL_HALF - 0.15) / (RX * 1.13), 0.35, 0.95);
       const H = state.viewport.height / 2;
-      ts = THREE.MathUtils.clamp((H - 1.35) / (RY * 1.15), 0.35, 0.95);
+      ts = THREE.MathUtils.clamp((H - 1.2) / (RY * 1.15), 0.35, 0.95);
+      ts = Math.min(ts, sx); // uniform scale: no squashing
+      sx = ts;
       ty = -0.2;
-      tx = left + 0.15 + RX * 1.13 * sx + LABEL_HALF;
+      tx = left + 0.15 + RX * 1.13 * ts + LABEL_HALF;
     } else if (!wide) {
       tx = 0;
       ty = 0.9;

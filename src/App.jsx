@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useScroll, useSpring } from "framer-motion";
-import { profile, stats, interests, experience, projects, projectCats, achievements, skills, education } from "./data.js";
+import { profile, interests, experience, projects, projectCats, achievements, skills, education } from "./data.js";
 import { sceneState, SCENES, SECTION_SCENE } from "./state.js";
 import { THEMES, DEFAULT_THEME, applyTheme } from "./themes.js";
 
@@ -210,15 +210,6 @@ export default function App() {
           </motion.div>
           <div className="hero-space" aria-hidden="true" />
         </section>
-
-        <div className="stats">
-          {stats.map((s) => (
-            <motion.div key={s.label} {...fade}>
-              <strong>{s.value}</strong>
-              <span>{s.label}</span>
-            </motion.div>
-          ))}
-        </div>
 
         <Section id="interests" kicker="01 / What I'm into" title="Interests">
           <div className="grid">

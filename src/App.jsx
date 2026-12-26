@@ -98,6 +98,7 @@ export default function App() {
           {[["interests", "Interests"], ["experience", "Experience"], ["projects", "Projects"], ["achievements", "Achievements"], ["education", "Education"], ["contact", "Contact"]].map(([id, label]) => (
             <a key={id} href={`#${id}`}>{label}</a>
           ))}
+          <a className="nav-resume" href={profile.resume} download>Resume ↓</a>
         </div>
       </nav>
 
@@ -116,6 +117,7 @@ export default function App() {
             <p>{profile.tagline} Based in Seattle. MS in Computer Science from Stony Brook, ex-Microsoft.</p>
             <div className="cta">
               <a className="btn primary" href="#experience">See my work</a>
+              <a className="btn" href={profile.resume} download>Download resume ↓</a>
               <a className="btn" href={`mailto:${profile.email}`}>Say hello</a>
             </div>
           </motion.div>
@@ -237,6 +239,7 @@ export default function App() {
           <motion.div {...fade} className="contact">
             <a className="big" href={`mailto:${profile.email}`}>{profile.email}</a>
             <div className="links">
+              <a href={profile.resume} download className="primary-link">Resume (PDF) ↓</a>
               {Object.entries(profile.links).map(([k, v]) => (
                 <a key={k} href={v} target="_blank" rel="noreferrer">{k} ↗</a>
               ))}

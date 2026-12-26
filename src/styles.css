@@ -50,6 +50,9 @@ main, footer, .nav { position: relative; z-index: 1; }
 .nav .logo span { color: var(--accent); }
 .nav div a { margin-left: 26px; color: var(--muted); font-size: 15px; transition: color .2s; }
 .nav div a:hover { color: var(--fg); }
+.nav div a.nav-resume { color: var(--fg); padding: 7px 14px; border: 1px solid var(--accent); border-radius: 999px; background: #5eead414; }
+.nav div a.nav-resume:hover { background: #5eead42a; }
+.links a.primary-link { border-color: var(--accent); background: #5eead414; }
 
 .hero { min-height: 100vh; display: grid; grid-template-columns: 1.4fr 1fr; align-items: center; gap: 40px; padding: 120px clamp(20px, 7vw, 120px) 60px; position: relative; }
 .hero h1 { font-size: clamp(48px, 8vw, 116px); line-height: 0.95; letter-spacing: -0.03em; margin: 14px 0 24px; }
@@ -126,7 +129,7 @@ footer { text-align: center; color: var(--muted); padding: 40px; font-size: 14px
   .stats, .grid, .grid.two, .grid.four, .grid.skills { grid-template-columns: 1fr; }
   .stats { grid-template-columns: 1fr 1fr; }
   .nav div a { margin-left: 14px; font-size: 13px; }
-  .nav div a:nth-child(n+4) { display: none; }
+  .nav div a:nth-child(n+3):not(.nav-resume) { display: none; }
   .right { text-align: left; }
 }
 @media (prefers-reduced-motion: reduce) {

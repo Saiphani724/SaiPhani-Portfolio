@@ -5,6 +5,7 @@ export const profile = {
   role: "Software Development Engineer @ AWS",
   tagline: "I build distributed systems and Gen-AI agents.",
   email: "saiphani724@gmail.com",
+  resume: "/Sai_Phani_Pallapothu_Resume.pdf",
   links: {
     GitHub: "https://github.com/Saiphani724",
     LinkedIn: "https://www.linkedin.com/in/sai-phani-p/",

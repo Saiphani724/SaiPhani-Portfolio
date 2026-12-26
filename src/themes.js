@@ -10,7 +10,7 @@ export const THEMES = {
   nebula: { name: "Nebula", bg: "#0c0716", fg: "#f3eefb", muted: "#a99fbd", accent: "#e879f9", accent2: "#22d3ee", h: ["#e879f9", "#22d3ee", "#8b5cf6"], t: ["#3b0f4a", "#0b3344", "#24124f"], tb: "#160b2e" },
   ocean: { name: "Ocean", bg: "#06121f", fg: "#eaf4fb", muted: "#93a8ba", accent: "#38bdf8", accent2: "#2dd4bf", h: ["#38bdf8", "#fbbf24", "#2dd4bf"], t: ["#0b2e4d", "#2f260b", "#073b3a"], tb: "#0a1b3a" },
 };
-export const DEFAULT_THEME = "dusk";
+export const DEFAULT_THEME = "ember";
 
 // Read by the 3D scene every frame; bump v to make it rebuild its colours.
 export const themeState = { v: 0, theme: THEMES[DEFAULT_THEME] };

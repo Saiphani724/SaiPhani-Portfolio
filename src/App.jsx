@@ -1,0 +1,182 @@
+import { lazy, Suspense, useEffect, useRef } from "react";
+import { motion, useScroll, useSpring } from "framer-motion";
+import { profile, stats, experience, projects, skills, education } from "./data.js";
+import { scroll } from "./Scene.jsx";
+
+const Scene = lazy(() => import("./Scene.jsx"));
+
+const fade = {
+  initial: { opacity: 0, y: 36 },
+  whileInView: { opacity: 1, y: 0 },
+  viewport: { once: true, margin: "-80px" },
+  transition: { duration: 0.7, ease: [0.2, 0.7, 0.2, 1] },
+};
+
+function Section({ id, title, kicker, children }) {
+  return (
+    <section id={id} className="section">
+      <motion.header {...fade}>
+        <span className="kicker">{kicker}</span>
+        <h2>{title}</h2>
+      </motion.header>
+      {children}
+    </section>
+  );
+}
+
+function Tilt({ children, className = "", as: Tag = "div", ...rest }) {
+  const ref = useRef(null);
+  const move = (e) => {
+    const el = ref.current;
+    const r = el.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width - 0.5;
+    const y = (e.clientY - r.top) / r.height - 0.5;
+    el.style.transform = `perspective(900px) rotateY(${x * 8}deg) rotateX(${-y * 8}deg) translateZ(0)`;
+    el.style.setProperty("--mx", `${(x + 0.5) * 100}%`);
+    el.style.setProperty("--my", `${(y + 0.5) * 100}%`);
+  };
+  const leave = () => (ref.current.style.transform = "");
+  return (
+    <Tag ref={ref} className={`card ${className}`} onMouseMove={move} onMouseLeave={leave} {...rest}>
+      {children}
+    </Tag>
+  );
+}
+
+export default function App() {
+  const { scrollYProgress } = useScroll();
+  const bar = useSpring(scrollYProgress, { stiffness: 120, damping: 24 });
+
+  useEffect(() => {
+    const on = () => {
+      const max = document.documentElement.scrollHeight - innerHeight;
+      scroll.y = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
+    };
+    on();
+    addEventListener("scroll", on, { passive: true });
+    return () => removeEventListener("scroll", on);
+  }, []);
+
+  return (
+    <>
+      <div className="canvas" aria-hidden="true">
+        <Suspense fallback={null}>
+          <Scene />
+        </Suspense>
+      </div>
+      <motion.div className="progress" style={{ scaleX: bar }} />
+
+      <nav className="nav">
+        <a href="#top" className="logo">SP<span>.</span></a>
+        <div>
+          {[["experience", "Experience"], ["projects", "Projects"], ["skills", "Skills"], ["education", "Education"], ["contact", "Contact"]].map(([id, label]) => (
+            <a key={id} href={`#${id}`}>{label}</a>
+          ))}
+        </div>
+      </nav>
+
+      <main>
+        <section id="top" className="hero">
+          <motion.div {...fade} className="hero-text">
+            <span className="kicker">{profile.role}</span>
+            <h1>
+              Sai Phani
+              <br />
+              <em>Pallapothu</em>
+            </h1>
+            <p>{profile.tagline} Based in Seattle. MS in Computer Science from Stony Brook, ex-Microsoft.</p>
+            <div className="cta">
+              <a className="btn primary" href="#experience">See my work</a>
+              <a className="btn" href={`mailto:${profile.email}`}>Say hello</a>
+            </div>
+          </motion.div>
+          <motion.img {...fade} transition={{ ...fade.transition, delay: 0.2 }} src="/me.jpg" alt="Sai Phani" className="portrait" />
+          <div className="scrollhint">scroll</div>
+        </section>
+
+        <div className="stats">
+          {stats.map((s) => (
+            <motion.div key={s.label} {...fade}>
+              <strong>{s.value}</strong>
+              <span>{s.label}</span>
+            </motion.div>
+          ))}
+        </div>
+
+        <Section id="experience" kicker="01 / Where I've worked" title="Experience">
+          <div className="timeline">
+            {experience.map((e) => (
+              <motion.div key={e.company + e.when} {...fade} className="tl-item">
+                <Tilt>
+                  <div className="row">
+                    <div>
+                      <h3>{e.company}</h3>
+                      <p className="muted">{e.role}</p>
+                    </div>
+                    <div className="right muted">
+                      <div>{e.when}</div>
+                      <div>{e.where}</div>
+                    </div>
+                  </div>
+                  <ul>{e.bullets.map((b) => <li key={b}>{b}</li>)}</ul>
+                  <div className="tags">{e.stack.map((t) => <span key={t}>{t}</span>)}</div>
+                </Tilt>
+              </motion.div>
+            ))}
+          </div>
+        </Section>
+
+        <Section id="projects" kicker="02 / Things I've built" title="Projects">
+          <div className="grid">
+            {projects.map((p) => (
+              <motion.div key={p.name} {...fade}>
+                <Tilt as={p.href ? "a" : "div"} {...(p.href ? { href: p.href, target: "_blank", rel: "noreferrer" } : {})} className="project">
+                  <span className="muted mono">{p.when}</span>
+                  <h3>{p.name}</h3>
+                  <p>{p.blurb}</p>
+                  <div className="tags">{p.stack.map((t) => <span key={t}>{t}</span>)}</div>
+                  {p.href && <span className="arrow">↗</span>}
+                </Tilt>
+              </motion.div>
+            ))}
+          </div>
+        </Section>
+
+        <Section id="skills" kicker="03 / Tools" title="Skills">
+          <div className="grid skills">
+            {Object.entries(skills).map(([group, list]) => (
+              <motion.div key={group} {...fade} className="card">
+                <h3>{group}</h3>
+                <div className="tags">{list.map((t) => <span key={t}>{t}</span>)}</div>
+              </motion.div>
+            ))}
+          </div>
+        </Section>
+
+        <Section id="education" kicker="04 / Where I studied" title="Education">
+          <div className="grid two">
+            {education.map((e) => (
+              <motion.div key={e.school} {...fade} className="card">
+                <h3>{e.school}</h3>
+                <p className="muted">{e.degree} · {e.when}</p>
+                <p>{e.note}</p>
+              </motion.div>
+            ))}
+          </div>
+        </Section>
+
+        <Section id="contact" kicker="05 / Get in touch" title="Let's talk">
+          <motion.div {...fade} className="contact">
+            <a className="big" href={`mailto:${profile.email}`}>{profile.email}</a>
+            <div className="links">
+              {Object.entries(profile.links).map(([k, v]) => (
+                <a key={k} href={v} target="_blank" rel="noreferrer">{k} ↗</a>
+              ))}
+            </div>
+          </motion.div>
+        </Section>
+      </main>
+      <footer>© {new Date().getFullYear()} Sai Phani Pallapothu</footer>
+    </>
+  );
+}

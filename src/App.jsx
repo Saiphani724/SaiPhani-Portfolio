@@ -209,7 +209,6 @@ export default function App() {
             </div>
           </motion.div>
           <div className="hero-space" aria-hidden="true" />
-          <div className="scrollhint">scroll</div>
         </section>
 
         <div className="stats">

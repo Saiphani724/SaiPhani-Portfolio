@@ -135,7 +135,7 @@ main, footer, .nav { position: relative; z-index: 1; }
 .contact-wrap { display: grid; grid-template-columns: 1.5fr 1fr; gap: 48px; align-items: center; }
 .contact { display: grid; gap: 24px; }
 .contact .lead { font-size: 18px; max-width: 560px; }
-.contact .big { font-size: clamp(28px, 4.4vw, 60px); letter-spacing: -0.02em; background: linear-gradient(90deg, var(--accent), var(--accent2)); -webkit-background-clip: text; background-clip: text; color: transparent; word-break: break-all; }
+.contact .big { font-size: clamp(18px, 2.9vw, 42px); letter-spacing: -0.02em; background: linear-gradient(90deg, var(--accent), var(--accent2)); -webkit-background-clip: text; background-clip: text; color: transparent; white-space: nowrap; padding-bottom: 0.1em; }
 .contact-photo { justify-self: center; width: min(340px, 100%); aspect-ratio: 3 / 4; object-fit: cover; object-position: 50% 15%; border-radius: 24px; border: 1px solid var(--line); box-shadow: 0 30px 80px -20px color-mix(in srgb, var(--accent) 35%, transparent); }
 .links { display: flex; gap: 12px; flex-wrap: wrap; }
 .links a { padding: 10px 18px; border: 1px solid var(--line); border-radius: 999px; background: var(--glass); transition: border-color .2s; }
@@ -156,6 +156,7 @@ footer { text-align: center; color: var(--muted); padding: 40px 40px 110px; font
   .stats, .grid, .grid.two, .grid.four, .grid.skills, .contact-wrap { grid-template-columns: 1fr; }
   .stats { grid-template-columns: 1fr 1fr; }
   .contact-photo { width: min(280px, 100%); justify-self: start; }
+  .contact .big { font-size: clamp(16px, 5.2vw, 30px); }
   .nav div a { margin-left: 14px; font-size: 13px; }
   .nav div a:nth-child(n+3):not(.nav-resume) { display: none; }
   .right { text-align: left; }

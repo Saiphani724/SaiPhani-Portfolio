@@ -315,7 +315,7 @@ export default function App() {
         <Section id="contact" kicker="07 / Get in touch" title="Let's talk">
           <div className="contact-wrap">
             <motion.div {...fade} className="contact">
-              <p className="muted lead">Open to conversations about agentic AI, distributed systems and interesting engineering problems.</p>
+              <p className="muted lead">Open to conversations about interesting problems, new ideas and great teams.</p>
               <a className="big" href={`mailto:${profile.email}`}>{profile.email}</a>
               <div className="links">
                 <a href={profile.resume} download className="primary-link">Resume (PDF) ↓</a>

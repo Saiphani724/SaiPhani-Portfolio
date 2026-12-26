@@ -53,6 +53,59 @@ function Tilt({ children, className = "", as: Tag = "div", ...rest }) {
   );
 }
 
+function Settings({ theme, onPick }) {
+  const [open, setOpen] = useState(false);
+  const root = useRef(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const away = (e) => !root.current.contains(e.target) && setOpen(false);
+    const esc = (e) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("pointerdown", away);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [open]);
+
+  return (
+    <div className="settings" ref={root}>
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            id="settings-panel"
+            className="settings-panel"
+            role="dialog"
+            aria-label="Settings"
+            initial={{ opacity: 0, y: 10, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 10, scale: 0.97 }}
+            transition={{ duration: 0.18 }}
+          >
+            <span className="kicker">Settings</span>
+            <h4>Theme</h4>
+            <div role="radiogroup" aria-label="Theme" className="theme-list">
+              {Object.entries(THEMES).map(([id, th]) => (
+                <button key={id} role="radio" aria-checked={theme === id} className={theme === id ? "on" : ""} onClick={() => onPick(id)}>
+                  <i style={{ background: `linear-gradient(135deg, ${th.accent} 0 50%, ${th.accent2} 50% 100%)` }} />
+                  <span>{th.name}</span>
+                  {theme === id && <b aria-hidden="true">✓</b>}
+                </button>
+              ))}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      <button className="settings-btn" aria-label="Settings" aria-expanded={open} aria-controls="settings-panel" onClick={() => setOpen((o) => !o)}>
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+          <path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.3 7.3 0 0 0-1.7-1L15 3.5h-4L10.6 6a7.3 7.3 0 0 0-1.7 1l-2.4-1-2 3.4L6.6 11a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.3 7.3 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7.3 7.3 0 0 0 1.7-1l2.4 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)" />
+        </svg>
+      </button>
+    </div>
+  );
+}
+
 export default function App() {
   const { scrollYProgress } = useScroll();
   const bar = useSpring(scrollYProgress, { stiffness: 120, damping: 24 });
@@ -101,21 +154,7 @@ export default function App() {
       </div>
       <motion.div className="progress" style={{ scaleX: bar }} />
 
-      <div className="themes" role="radiogroup" aria-label="Colour theme">
-        <span>{THEMES[theme].name}</span>
-        {Object.entries(THEMES).map(([id, th]) => (
-          <button
-            key={id}
-            role="radio"
-            aria-checked={theme === id}
-            aria-label={th.name}
-            title={th.name}
-            className={theme === id ? "on" : ""}
-            style={{ background: `linear-gradient(135deg, ${th.accent} 0 50%, ${th.accent2} 50% 100%)` }}
-            onClick={() => pickTheme(id)}
-          />
-        ))}
-      </div>
+      <Settings theme={theme} onPick={pickTheme} />
 
       <aside className={`hud s${active}`} aria-live="polite">
         <AnimatePresence mode="wait">

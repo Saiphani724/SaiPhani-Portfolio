@@ -320,13 +320,18 @@ function World() {
     const W = state.viewport.width / 2;
     let tx = A === 0 ? 1.7 : 2.4;
     let ts = 0.95;
+    let sx = null;
     let ty = 0;
     if (wide && A === 0 && window.scrollY < window.innerHeight * 0.75) {
       const left = -W + 2 * W * sceneState.textRight;
-      const right = W - 0.35;
+      const right = W - 0.1;
       const avail = Math.max(0, right - left);
-      ts = THREE.MathUtils.clamp((avail / 2 - LABEL_HALF - 0.4) / (RX * 1.13), 0.35, 0.95);
-      tx = left + 0.4 + RX * 1.13 * ts + LABEL_HALF;
+      // Width: use the free space (wider ring allowed). Height: stay clear of the fixed nav.
+      sx = THREE.MathUtils.clamp((avail / 2 - LABEL_HALF - 0.15) / (RX * 1.13), 0.35, 1.3);
+      const H = state.viewport.height / 2;
+      ts = THREE.MathUtils.clamp((H - 1.35) / (RY * 1.15), 0.35, 0.95);
+      ty = -0.2;
+      tx = left + 0.15 + RX * 1.13 * sx + LABEL_HALF;
     } else if (!wide) {
       tx = 0;
       ty = 0.9;
@@ -334,7 +339,12 @@ function World() {
     }
     g.position.x += (tx - g.position.x) * dt * 3;
     g.position.y += (ty - g.position.y) * dt * 3;
-    g.scale.setScalar(g.scale.x + (ts - g.scale.x) * dt * 3);
+    const tsx = sx ?? ts;
+    g.scale.set(
+      g.scale.x + (tsx - g.scale.x) * dt * 3,
+      g.scale.y + (ts - g.scale.y) * dt * 3,
+      g.scale.z + (Math.min(tsx, ts) - g.scale.z) * dt * 3
+    );
 
     if (A === 0) {
       g.rotation.y = wrap(g.rotation.y);

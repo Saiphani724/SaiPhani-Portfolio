@@ -87,7 +87,6 @@ function buildInterests() {
 function buildInfra() {
   const f = blank();
   put(f, 0, 0, 0, 0, 0.28, 0);
-  f.labels.push({ text: "control plane", pos: [0, -0.62, 0], node: 0 });
   for (let k = 0; k < REGIONS; k++) {
     const a = (k / REGIONS) * Math.PI * 2 + 0.3;
     const hub = 1 + k;
@@ -103,7 +102,6 @@ function buildInfra() {
       put(f, i, p.x, p.y, p.z, 0.08, 3, k * HOSTS + h);
       f.edges.push([hub, i]);
     }
-    f.labels.push({ text: `region ${k + 1}`, pos: [c.x * 1.12, 0.95, c.z * 1.12], node: hub });
   }
   const start = 1 + REGIONS + REGIONS * HOSTS;
   const Q = N - start;

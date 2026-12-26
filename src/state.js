@@ -1,6 +1,7 @@
 // Shared, non-React state between the page and the 3D scene (kept out of Scene.jsx so the
 // three.js bundle stays lazy-loaded).
-export const sceneState = { active: 0 };
+// textRight: right edge of the hero text as a fraction of viewport width (set by App).
+export const sceneState = { active: 0, textRight: 0.55 };
 
 // Short, general captions for the 3D scenes.
 export const SCENES = [

@@ -150,6 +150,9 @@ footer { text-align: center; color: var(--muted); padding: 40px 40px 110px; font
   .hero { grid-template-columns: 1fr; text-align: left; padding-top: 110px; }
   .hero-space { display: none; }
   .hud { display: none; }
+  /* Phones: the hero text spans the full width, so keep the scene faint and unlabelled behind it. */
+  .canvas { opacity: 0.4; }
+  .label3d { display: none; }
   .stats, .grid, .grid.two, .grid.four, .grid.skills, .contact-wrap { grid-template-columns: 1fr; }
   .stats { grid-template-columns: 1fr 1fr; }
   .contact-photo { width: min(280px, 100%); justify-self: start; }

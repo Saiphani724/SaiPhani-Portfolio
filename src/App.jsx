@@ -1,6 +1,6 @@
-import { lazy, Suspense, useEffect, useRef } from "react";
-import { motion, useScroll, useSpring } from "framer-motion";
-import { profile, stats, experience, projects, skills, education } from "./data.js";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion, useScroll, useSpring } from "framer-motion";
+import { profile, stats, interests, experience, projects, projectCats, achievements, skills, education } from "./data.js";
 import { scroll } from "./Scene.jsx";
 
 const Scene = lazy(() => import("./Scene.jsx"));
@@ -46,6 +46,8 @@ function Tilt({ children, className = "", as: Tag = "div", ...rest }) {
 export default function App() {
   const { scrollYProgress } = useScroll();
   const bar = useSpring(scrollYProgress, { stiffness: 120, damping: 24 });
+  const [cat, setCat] = useState("all");
+  const shown = projects.filter((p) => cat === "all" || p.cat === cat);
 
   useEffect(() => {
     const on = () => {
@@ -69,7 +71,7 @@ export default function App() {
       <nav className="nav">
         <a href="#top" className="logo">SP<span>.</span></a>
         <div>
-          {[["experience", "Experience"], ["projects", "Projects"], ["skills", "Skills"], ["education", "Education"], ["contact", "Contact"]].map(([id, label]) => (
+          {[["interests", "Interests"], ["experience", "Experience"], ["projects", "Projects"], ["achievements", "Achievements"], ["education", "Education"], ["contact", "Contact"]].map(([id, label]) => (
             <a key={id} href={`#${id}`}>{label}</a>
           ))}
         </div>
@@ -103,7 +105,21 @@ export default function App() {
           ))}
         </div>
 
-        <Section id="experience" kicker="01 / Where I've worked" title="Experience">
+        <Section id="interests" kicker="01 / What I'm into" title="Interests">
+          <div className="grid four">
+            {interests.map((it, i) => (
+              <motion.div key={it.title} {...fade} transition={{ ...fade.transition, delay: (i % 4) * 0.08 }}>
+                <Tilt className="interest">
+                  <span className="num mono">{String(i + 1).padStart(2, "0")}</span>
+                  <h3>{it.title}</h3>
+                  <p>{it.text}</p>
+                </Tilt>
+              </motion.div>
+            ))}
+          </div>
+        </Section>
+
+        <Section id="experience" kicker="02 / Where I've worked" title="Experience">
           <div className="timeline">
             {experience.map((e) => (
               <motion.div key={e.company + e.when} {...fade} className="tl-item">
@@ -126,10 +142,18 @@ export default function App() {
           </div>
         </Section>
 
-        <Section id="projects" kicker="02 / Things I've built" title="Projects">
-          <div className="grid">
-            {projects.map((p) => (
-              <motion.div key={p.name} {...fade}>
+        <Section id="projects" kicker="03 / Things I've built" title="Projects">
+          <div className="filters" role="tablist">
+            {Object.entries(projectCats).map(([k, label]) => (
+              <button key={k} role="tab" aria-selected={cat === k} className={cat === k ? "on" : ""} onClick={() => setCat(k)}>
+                {label} <span>{k === "all" ? projects.length : projects.filter((p) => p.cat === k).length}</span>
+              </button>
+            ))}
+          </div>
+          <motion.div layout className="grid">
+            <AnimatePresence mode="popLayout">
+            {shown.map((p) => (
+              <motion.div key={p.name} layout initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.94 }} transition={{ duration: 0.3 }}>
                 <Tilt as={p.href ? "a" : "div"} {...(p.href ? { href: p.href, target: "_blank", rel: "noreferrer" } : {})} className="project">
                   <span className="muted mono">{p.when}</span>
                   <h3>{p.name}</h3>
@@ -139,10 +163,27 @@ export default function App() {
                 </Tilt>
               </motion.div>
             ))}
+            </AnimatePresence>
+          </motion.div>
+        </Section>
+
+        <Section id="achievements" kicker="04 / Beyond the job" title="Achievements & Leadership">
+          <div className="grid two">
+            {achievements.map((a, i) => (
+              <motion.div key={a.title} {...fade} transition={{ ...fade.transition, delay: (i % 2) * 0.08 }}>
+                <Tilt className="achievement">
+                  <span className="badge" aria-hidden="true">{i === 0 ? "🏆" : "✦"}</span>
+                  <div>
+                    <h3>{a.title}</h3>
+                    <p className="muted">{a.sub}</p>
+                  </div>
+                </Tilt>
+              </motion.div>
+            ))}
           </div>
         </Section>
 
-        <Section id="skills" kicker="03 / Tools" title="Skills">
+        <Section id="skills" kicker="05 / Tools" title="Skills">
           <div className="grid skills">
             {Object.entries(skills).map(([group, list]) => (
               <motion.div key={group} {...fade} className="card">
@@ -153,7 +194,7 @@ export default function App() {
           </div>
         </Section>
 
-        <Section id="education" kicker="04 / Where I studied" title="Education">
+        <Section id="education" kicker="06 / Where I studied" title="Education">
           <div className="grid two">
             {education.map((e) => (
               <motion.div key={e.school} {...fade} className="card">
@@ -165,7 +206,7 @@ export default function App() {
           </div>
         </Section>
 
-        <Section id="contact" kicker="05 / Get in touch" title="Let's talk">
+        <Section id="contact" kicker="07 / Get in touch" title="Let's talk">
           <motion.div {...fade} className="contact">
             <a className="big" href={`mailto:${profile.email}`}>{profile.email}</a>
             <div className="links">

@@ -66,6 +66,20 @@ main, footer, .nav { position: relative; z-index: 1; }
 
 .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
 .grid.two { grid-template-columns: repeat(2, 1fr); }
+.grid.four { grid-template-columns: repeat(4, 1fr); }
+.interest { height: 100%; }
+.interest .num { color: var(--accent2); font-size: 13px; }
+.interest h3 { margin: 10px 0 8px; font-size: 20px; }
+.interest p { color: #cfcde2; font-size: 14.5px; }
+.filters { display: flex; flex-wrap: wrap; gap: 10px; margin: -20px 0 28px; }
+.filters button { font: 14px "Space Grotesk", sans-serif; color: var(--muted); background: var(--glass); border: 1px solid var(--line); border-radius: 999px; padding: 8px 16px; cursor: pointer; transition: color .2s, border-color .2s, background .2s; }
+.filters button span { font: 11px "JetBrains Mono", monospace; opacity: .7; margin-left: 4px; }
+.filters button:hover { color: var(--fg); }
+.filters button.on { color: var(--fg); border-color: var(--accent); background: #8be9fd14; }
+.filters button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.achievement { display: flex; gap: 18px; align-items: flex-start; height: 100%; }
+.achievement .badge { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; font-size: 20px; color: var(--accent); background: linear-gradient(135deg, #7c5cff33, #8be9fd1a); border: 1px solid var(--line); }
+.achievement p { font-size: 14.5px; margin-top: 4px; }
 .grid.skills { grid-template-columns: repeat(2, 1fr); }
 .project { display: block; height: 100%; min-height: 230px; }
 .project p { color: #cfcde2; margin-top: 8px; font-size: 15px; }
@@ -78,10 +92,14 @@ main, footer, .nav { position: relative; z-index: 1; }
 .links a:hover { border-color: var(--accent); }
 footer { text-align: center; color: var(--muted); padding: 40px; font-size: 14px; }
 
+@media (max-width: 1180px) {
+  .grid.four { grid-template-columns: repeat(2, 1fr); }
+  .grid { grid-template-columns: repeat(2, 1fr); }
+}
 @media (max-width: 860px) {
   .hero { grid-template-columns: 1fr; text-align: left; padding-top: 110px; }
   .portrait { order: -1; width: 180px; justify-self: start; }
-  .stats, .grid, .grid.two, .grid.skills { grid-template-columns: 1fr; }
+  .stats, .grid, .grid.two, .grid.four, .grid.skills { grid-template-columns: 1fr; }
   .stats { grid-template-columns: 1fr 1fr; }
   .nav div a { margin-left: 14px; font-size: 13px; }
   .nav div a:nth-child(n+4) { display: none; }

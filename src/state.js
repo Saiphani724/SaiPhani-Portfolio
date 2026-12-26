@@ -2,18 +2,19 @@
 // three.js bundle stays lazy-loaded).
 export const sceneState = { active: 0 };
 
+// Short, general captions for the 3D scenes.
 export const SCENES = [
   {
-    title: "A network of my interests",
-    text: "A neural network whose outputs are the things I love working on. Each forward pass lights up one: agentic AI, distributed systems, vision, NLP, RL and robotics, IoT, competitive programming, full stack.",
+    title: "What I'm curious about",
+    text: "Signals flow through a network and light up the areas I keep coming back to.",
   },
   {
-    title: "Rolling deployments across 5 regions",
-    text: "A control plane sends deployment waves through queues to host fleets in five regions. This is the shape of Apollo lifecycle hooks and Host Control Service.",
+    title: "Systems at scale",
+    text: "Changes roll out region by region and host by host, carried by queues.",
   },
   {
-    title: "Agent orchestration",
-    text: "An LLM agent at the centre calls MCP tools (logs, alarms, code diffs, a knowledge base), the way Apollo Deployment Assistant and OnCall Cortex investigate failures.",
+    title: "Agents and tools",
+    text: "An AI agent reasons at the centre and reaches out to tools for the context it needs.",
   },
 ];
 

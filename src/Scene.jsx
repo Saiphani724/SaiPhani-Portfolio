@@ -53,19 +53,25 @@ function buildInterests() {
   const L = NET.length;
   const ids = [];
   let i = 0;
+  // Hidden layers form a compact core; the interests sit on a wide ellipse facing the
+  // camera so their labels spread around the whole scene.
+  const RX = 3.7;
+  const RY = 2.5;
   NET.forEach((count, l) => {
-    const x = -3 + (l * 6) / (L - 1);
     const out = l === L - 1;
-    const rad = out ? 2.1 : 0.2 + count * 0.12;
+    const x = -1.5 + (l * 3) / (L - 2);
+    const rad = 0.2 + count * 0.08;
     const layer = [];
     for (let j = 0; j < count; j++) {
       const a = (j / count) * Math.PI * 2 + (out ? Math.PI / count : 0);
-      const y = Math.cos(a) * rad;
-      const z = Math.sin(a) * rad;
-      put(f, i, x, y, z, out ? 0.15 : 0.085, out ? 1 : 0, l);
       if (out) {
+        const px = Math.cos(a) * RX;
+        const py = Math.sin(a) * RY;
+        put(f, i, px, py, -0.4, 0.16, 1, l);
         f.tag[i] = j;
-        f.labels.push({ text: INTERESTS[j], pos: [x + 0.35, y * 1.2, z * 1.2], interest: j });
+        f.labels.push({ text: INTERESTS[j], pos: [px * 1.13, py * 1.13 + (py >= 0 ? 0.28 : -0.28), -0.4], interest: j });
+      } else {
+        put(f, i, x, Math.cos(a) * rad, Math.sin(a) * rad, 0.08, 0, l);
       }
       layer.push(i++);
     }
@@ -307,7 +313,7 @@ function World() {
     // Placement: scene sits right of the text on wide screens, centred and smaller on phones.
     const g = group.current;
     const wide = state.size.width / state.size.height > 1.1;
-    const tx = wide ? (A === 0 ? 2 : 2.4) : 0;
+    const tx = wide ? (A === 0 ? 1.7 : 2.4) : 0;
     const ty = wide ? 0 : 0.9;
     const ts = wide ? 0.95 : 0.6;
     g.position.x += (tx - g.position.x) * dt * 3;
@@ -316,7 +322,8 @@ function World() {
 
     if (A === 0) {
       g.rotation.y = wrap(g.rotation.y);
-      g.rotation.y += (Math.sin(t * 0.25) * 0.35 - 0.35 - g.rotation.y) * dt * 1.5;
+      // Mostly face-on so the ring of interests stays readable; a slow sway keeps the depth visible.
+      g.rotation.y += (Math.sin(t * 0.25) * 0.22 - g.rotation.y) * dt * 1.5;
     } else {
       g.rotation.y += dt * 0.12;
     }

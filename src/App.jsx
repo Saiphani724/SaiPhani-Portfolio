@@ -120,7 +120,6 @@ export default function App() {
       <aside className={`hud s${active}`} aria-live="polite">
         <AnimatePresence mode="wait">
           <motion.div key={active} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.35 }}>
-            <span className="kicker">In the background · {active + 1}/{SCENES.length}</span>
             <strong>{SCENES[active].title}</strong>
             <p>{SCENES[active].text}</p>
           </motion.div>

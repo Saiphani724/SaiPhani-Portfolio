@@ -26,9 +26,9 @@ export const interests = [
   { title: "Agentic & Gen AI", text: "LLM agents, MCP servers, RAG and agentic workflows that do real work: deployment triage, on-call root-cause analysis, no-code app building." },
   { title: "Distributed Systems", text: "Async workflow APIs, state machines, queue-driven workers and deployment infrastructure running at AWS scale." },
   { title: "Computer Vision", text: "Diffusion models for shadow removal, CNN ensembles for object recognition, real-time detection on a Raspberry Pi." },
-  { title: "NLP", text: "Story-inference classification with RoBERTa and T5, speech noise detection with LSTMs, conversational bots." },
+  { title: "Natural Language Processing", text: "Story-inference classification with RoBERTa and T5, speech noise detection with LSTMs, conversational bots." },
   { title: "RL & Robotics", text: "Trained a rover with a robotic arm to pick objects. Graduate Student Researcher in Reinforcement Learning at Stony Brook." },
-  { title: "IoT", text: "Wearables with predictive analytics for early warning, and deep learning deployed on edge devices." },
+  { title: "Internet of Things", text: "Wearables with predictive analytics for early warning, and deep learning deployed on edge devices." },
   { title: "Competitive Programming", text: "ICPC Greater NY Regionals 2022. Ran contests and editorials, and taught DSA to students." },
   { title: "Full Stack", text: "React, Node, Django and .NET apps, from Microsoft internal tools to Android IDEs." },
 ];

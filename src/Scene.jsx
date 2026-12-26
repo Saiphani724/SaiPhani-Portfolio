@@ -15,6 +15,10 @@ const TOOLS = ["logs", "alarms", "code diff", "knowledge base", "SQL", "deploy",
 const REGIONS = 5;
 const HOSTS = 16;
 const PACKETS = 30;
+// Interest ring: a tall ellipse so it fits beside the hero text.
+const RX = 2.1;
+const RY = 3.1;
+const LABEL_HALF = 1.05; // approx half-width of the longest label, in world units
 
 const reduced = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -55,18 +59,16 @@ function buildInterests() {
   let i = 0;
   // Hidden layers form a compact core; the interests sit on a wide ellipse facing the
   // camera so their labels spread around the whole scene.
-  const RX = 3.7;
-  const RY = 2.5;
   NET.forEach((count, l) => {
     const out = l === L - 1;
-    const x = -1.5 + (l * 3) / (L - 2);
-    const rad = 0.2 + count * 0.08;
+    const x = -1 + (l * 2) / (L - 2);
+    const rad = 0.15 + count * 0.07;
     const layer = [];
     for (let j = 0; j < count; j++) {
       const a = (j / count) * Math.PI * 2 + (out ? Math.PI / count : 0);
       if (out) {
-        const px = Math.cos(a) * RX;
-        const py = Math.sin(a) * RY;
+        const px = Math.sin(a) * RX;
+        const py = Math.cos(a) * RY;
         put(f, i, px, py, -0.4, 0.16, 1, l);
         f.tag[i] = j;
         f.labels.push({ text: INTERESTS[j], pos: [px * 1.13, py * 1.13 + (py >= 0 ? 0.28 : -0.28), -0.4], interest: j });
@@ -310,12 +312,26 @@ function World() {
       el.classList.toggle("hot", hot);
     }
 
-    // Placement: scene sits right of the text on wide screens, centred and smaller on phones.
+    // Placement. On wide screens at the top of the page, fit the interest ring into the space
+    // right of the hero text (measured by App) so it never overlaps the name. Labels are
+    // fixed-size DOM, so their width is budgeted separately from the scaled ring.
     const g = group.current;
     const wide = state.size.width / state.size.height > 1.1;
-    const tx = wide ? (A === 0 ? 1.7 : 2.4) : 0;
-    const ty = wide ? 0 : 0.9;
-    const ts = wide ? 0.95 : 0.6;
+    const W = state.viewport.width / 2;
+    let tx = A === 0 ? 1.7 : 2.4;
+    let ts = 0.95;
+    let ty = 0;
+    if (wide && A === 0 && window.scrollY < window.innerHeight * 0.75) {
+      const left = -W + 2 * W * sceneState.textRight;
+      const right = W - 0.35;
+      const avail = Math.max(0, right - left);
+      ts = THREE.MathUtils.clamp((avail / 2 - LABEL_HALF - 0.4) / (RX * 1.13), 0.35, 0.95);
+      tx = left + 0.4 + RX * 1.13 * ts + LABEL_HALF;
+    } else if (!wide) {
+      tx = 0;
+      ty = 0.9;
+      ts = 0.6;
+    }
     g.position.x += (tx - g.position.x) * dt * 3;
     g.position.y += (ty - g.position.y) * dt * 3;
     g.scale.setScalar(g.scale.x + (ts - g.scale.x) * dt * 3);
@@ -330,7 +346,7 @@ function World() {
     g.rotation.x += ((A === 1 ? 0.38 : 0.12) + state.pointer.y * 0.12 - g.rotation.x) * dt * 2;
 
     const cam = state.camera;
-    cam.position.x += (state.pointer.x * 0.7 - cam.position.x) * dt * 2;
+    cam.position.x += (state.pointer.x * 0.3 - cam.position.x) * dt * 2;
     cam.lookAt(0, 0, 0);
   });
 

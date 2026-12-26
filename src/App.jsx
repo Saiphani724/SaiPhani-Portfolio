@@ -123,6 +123,20 @@ export default function App() {
     history.replaceState(null, "", u);
   };
 
+  // Tell the 3D scene where the hero text ends so it never draws over the name.
+  useEffect(() => {
+    const measure = () => {
+      const els = document.querySelectorAll(".who .kicker, .hero h1 em, .hero p, .cta > a:last-child");
+      let right = 0;
+      els.forEach((el) => (right = Math.max(right, el.getBoundingClientRect().right)));
+      sceneState.textRight = right ? (right + 32) / window.innerWidth : 0.55;
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    document.fonts?.ready.then(measure);
+    return () => window.removeEventListener("resize", measure);
+  }, []);
+
   // The section crossing the middle of the viewport picks the 3D scene and background.
   useEffect(() => {
     const io = new IntersectionObserver(
@@ -208,9 +222,9 @@ export default function App() {
         </div>
 
         <Section id="interests" kicker="01 / What I'm into" title="Interests">
-          <div className="grid four">
+          <div className="grid">
             {interests.map((it, i) => (
-              <motion.div key={it.title} {...fade} transition={{ ...fade.transition, delay: (i % 4) * 0.08 }}>
+              <motion.div key={it.title} {...fade} transition={{ ...fade.transition, delay: (i % 3) * 0.08 }}>
                 <Tilt className="interest">
                   <span className="num mono">{String(i + 1).padStart(2, "0")}</span>
                   <h3>{it.title}</h3>

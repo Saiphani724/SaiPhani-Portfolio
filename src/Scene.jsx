@@ -16,7 +16,7 @@ const REGIONS = 5;
 const HOSTS = 16;
 const PACKETS = 30;
 // Interest ring: a tall ellipse so it fits beside the hero text.
-const RX = 2.1;
+const RX = 3.1; // wider ring in the geometry itself, so nodes stay round
 const RY = 3.1;
 const LABEL_HALF = 1.05; // approx half-width of the longest label, in world units
 
@@ -71,7 +71,7 @@ function buildInterests() {
         const py = Math.cos(a) * RY;
         put(f, i, px, py, -0.4, 0.16, 1, l);
         f.tag[i] = j;
-        f.labels.push({ text: INTERESTS[j], pos: [px * 1.13, py * 1.13 + (py >= 0 ? 0.28 : -0.28), -0.4], interest: j });
+        f.labels.push({ text: INTERESTS[j], pos: [px * 1.13, py * 1.13 + (py >= 0 ? 0.28 : -0.28), -0.4], interest: j, node: i });
       } else {
         put(f, i, x, Math.cos(a) * rad, Math.sin(a) * rad, 0.08, 0, l);
       }
@@ -87,7 +87,6 @@ function buildInterests() {
 function buildInfra() {
   const f = blank();
   put(f, 0, 0, 0, 0, 0.28, 0);
-  f.labels.push({ text: "control plane", pos: [0, -0.62, 0] });
   for (let k = 0; k < REGIONS; k++) {
     const a = (k / REGIONS) * Math.PI * 2 + 0.3;
     const hub = 1 + k;
@@ -103,7 +102,6 @@ function buildInfra() {
       put(f, i, p.x, p.y, p.z, 0.08, 3, k * HOSTS + h);
       f.edges.push([hub, i]);
     }
-    f.labels.push({ text: `region ${k + 1}`, pos: [c.x * 1.12, 0.95, c.z * 1.12] });
   }
   const start = 1 + REGIONS + REGIONS * HOSTS;
   const Q = N - start;
@@ -111,7 +109,6 @@ function buildInfra() {
     const a = ((i - start) / Q) * Math.PI * 2;
     put(f, i, Math.cos(a) * 1.05, Math.sin(a * 3) * 0.06, Math.sin(a) * 1.05, 0.035, 4);
   }
-  f.labels.push({ text: "queue", pos: [0, 0.32, 1.25] });
   return f;
 }
 
@@ -119,14 +116,14 @@ function buildAgents() {
   const f = blank();
   const r = rng(3);
   put(f, 0, 0, 0, 0, 0.36, 0);
-  f.labels.push({ text: "agent", pos: [0, -0.7, 0] });
+  f.labels.push({ text: "agent", pos: [0, -0.7, 0], node: 0 });
   TOOLS.forEach((name, j) => {
     const a = (j / TOOLS.length) * Math.PI * 2;
     const i = j + 1;
     put(f, i, Math.cos(a) * 2.6, Math.sin(a * 2) * 0.7, Math.sin(a) * 2.6, 0.14, 1, j);
     f.edges.push([0, i]);
     const [x, y, z] = at(f, i);
-    f.labels.push({ text: name, pos: [x * 1.16, y + 0.32, z * 1.16] });
+    f.labels.push({ text: name, pos: [x * 1.16, y + 0.32, z * 1.16], node: i });
   });
   const start = TOOLS.length + 1;
   const M = N - start;
@@ -291,6 +288,14 @@ function World() {
       lineMats[k].current.opacity = vis * P[k].lineOp;
       pktMats[k].current.opacity = vis;
       if (vis < 0.01) continue;
+      const earr = edgeGeos[k].attributes.position.array;
+      F[k].edges.forEach(([a, b], e) => {
+        for (let d = 0; d < 3; d++) {
+          earr[e * 6 + d] = cur.pos[a * 3 + d];
+          earr[e * 6 + 3 + d] = cur.pos[b * 3 + d];
+        }
+      });
+      edgeGeos[k].attributes.position.needsUpdate = true;
       const arr = pktGeos[k].attributes.position.array;
       const ff = F[k];
       packets[k].forEach((p, j) => {
@@ -300,12 +305,13 @@ function World() {
           p.e = pickEdge(k);
         }
         const [a, b] = ff.edges[p.e];
-        for (let d = 0; d < 3; d++) arr[j * 3 + d] = ff.pos[a * 3 + d] + (ff.pos[b * 3 + d] - ff.pos[a * 3 + d]) * p.t;
+        for (let d = 0; d < 3; d++) arr[j * 3 + d] = cur.pos[a * 3 + d] + (cur.pos[b * 3 + d] - cur.pos[a * 3 + d]) * p.t;
       });
       pktGeos[k].attributes.position.needsUpdate = true;
     }
 
-    for (const { el, k, interest } of Object.values(labels.current)) {
+    for (const { el, k, interest, grp, node, off } of Object.values(labels.current)) {
+      if (grp && node != null) grp.position.set(cur.pos[node * 3] + off[0], cur.pos[node * 3 + 1] + off[1], cur.pos[node * 3 + 2] + off[2]);
       if (!el) continue;
       const hot = k === 0 && interest === chosen && arrived;
       el.style.opacity = String(cur.w[k] ** 5 * (k === 0 && !hot ? 0.6 : 1));
@@ -320,13 +326,20 @@ function World() {
     const W = state.viewport.width / 2;
     let tx = A === 0 ? 1.7 : 2.4;
     let ts = 0.95;
+    let sx = null;
     let ty = 0;
     if (wide && A === 0 && window.scrollY < window.innerHeight * 0.75) {
       const left = -W + 2 * W * sceneState.textRight;
-      const right = W - 0.35;
+      const right = W - 0.1;
       const avail = Math.max(0, right - left);
-      ts = THREE.MathUtils.clamp((avail / 2 - LABEL_HALF - 0.4) / (RX * 1.13), 0.35, 0.95);
-      tx = left + 0.4 + RX * 1.13 * ts + LABEL_HALF;
+      // Width: use the free space (wider ring allowed). Height: stay clear of the fixed nav.
+      sx = THREE.MathUtils.clamp((avail / 2 - LABEL_HALF - 0.15) / (RX * 1.13), 0.35, 1.1);
+      const H = state.viewport.height / 2;
+      ts = THREE.MathUtils.clamp((H - 1.0) / (RY * 1.12), 0.35, 1.1);
+      ts = Math.min(ts, sx); // uniform scale: no squashing
+      sx = ts;
+      ty = -0.2;
+      tx = left + 0.15 + RX * 1.13 * ts + LABEL_HALF;
     } else if (!wide) {
       tx = 0;
       ty = 0.9;
@@ -334,7 +347,12 @@ function World() {
     }
     g.position.x += (tx - g.position.x) * dt * 3;
     g.position.y += (ty - g.position.y) * dt * 3;
-    g.scale.setScalar(g.scale.x + (ts - g.scale.x) * dt * 3);
+    const tsx = sx ?? ts;
+    g.scale.set(
+      g.scale.x + (tsx - g.scale.x) * dt * 3,
+      g.scale.y + (ts - g.scale.y) * dt * 3,
+      g.scale.z + (Math.min(tsx, ts) - g.scale.z) * dt * 3
+    );
 
     if (A === 0) {
       g.rotation.y = wrap(g.rotation.y);
@@ -368,17 +386,28 @@ function World() {
       ))}
       {F.map((f, k) =>
         f.labels.map((lb, j) => (
-          <Html key={`${k}-${j}`} position={lb.pos} center style={{ pointerEvents: "none" }}>
+          <group
+            key={`${k}-${j}`}
+            position={lb.pos}
+            ref={(grp) => {
+              const e = (labels.current[`${k}-${j}`] ||= { k, interest: lb.interest });
+              e.grp = grp;
+              e.node = lb.node;
+              if (lb.node != null) e.off = [0, 1, 2].map((d) => lb.pos[d] - f.pos[lb.node * 3 + d]);
+            }}
+          >
+          <Html center portal={{ current: document.querySelector(".canvas") }} style={{ pointerEvents: "none" }}>
             <span
               className={`label3d s${k}`}
               style={{ opacity: 0 }}
               ref={(el) => {
-                labels.current[`${k}-${j}`] = { el, k, interest: lb.interest };
+                labels.current[`${k}-${j}`].el = el;
               }}
             >
               {lb.text}
             </span>
           </Html>
+          </group>
         ))
       )}
     </group>

@@ -2,6 +2,16 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useScroll, useSpring } from "framer-motion";
 import { profile, stats, interests, experience, projects, projectCats, achievements, skills, education } from "./data.js";
 import { sceneState, SCENES, SECTION_SCENE } from "./state.js";
+import { THEMES, DEFAULT_THEME, applyTheme } from "./themes.js";
+
+// Theme comes from ?theme=<id>, then the visitor's last pick, then the default.
+function initialTheme() {
+  const q = new URLSearchParams(window.location.search).get("theme");
+  if (q && THEMES[q]) return q;
+  const saved = localStorage.getItem("theme");
+  return saved && THEMES[saved] ? saved : DEFAULT_THEME;
+}
+applyTheme(initialTheme());
 
 const Scene = lazy(() => import("./Scene.jsx"));
 
@@ -50,6 +60,15 @@ export default function App() {
   const shown = projects.filter((p) => cat === "all" || p.cat === cat);
 
   const [active, setActive] = useState(0);
+  const [theme, setTheme] = useState(initialTheme);
+  const pickTheme = (id) => {
+    setTheme(id);
+    applyTheme(id);
+    localStorage.setItem("theme", id);
+    const u = new URL(window.location.href);
+    u.searchParams.set("theme", id);
+    history.replaceState(null, "", u);
+  };
 
   // The section crossing the middle of the viewport picks the 3D scene and background.
   useEffect(() => {
@@ -82,6 +101,22 @@ export default function App() {
       </div>
       <motion.div className="progress" style={{ scaleX: bar }} />
 
+      <div className="themes" role="radiogroup" aria-label="Colour theme">
+        <span>{THEMES[theme].name}</span>
+        {Object.entries(THEMES).map(([id, th]) => (
+          <button
+            key={id}
+            role="radio"
+            aria-checked={theme === id}
+            aria-label={th.name}
+            title={th.name}
+            className={theme === id ? "on" : ""}
+            style={{ background: `linear-gradient(135deg, ${th.accent} 0 50%, ${th.accent2} 50% 100%)` }}
+            onClick={() => pickTheme(id)}
+          />
+        ))}
+      </div>
+
       <aside className={`hud s${active}`} aria-live="polite">
         <AnimatePresence mode="wait">
           <motion.div key={active} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.35 }}>
@@ -93,7 +128,7 @@ export default function App() {
       </aside>
 
       <nav className="nav">
-        <a href="#top" className="logo">SP<span>.</span></a>
+        <a href="#top" className="logo">PSP<span>.</span></a>
         <div>
           {[["interests", "Interests"], ["experience", "Experience"], ["projects", "Projects"], ["achievements", "Achievements"], ["education", "Education"], ["contact", "Contact"]].map(([id, label]) => (
             <a key={id} href={`#${id}`}>{label}</a>
@@ -236,15 +271,19 @@ export default function App() {
         </Section>
 
         <Section id="contact" kicker="07 / Get in touch" title="Let's talk">
-          <motion.div {...fade} className="contact">
-            <a className="big" href={`mailto:${profile.email}`}>{profile.email}</a>
-            <div className="links">
-              <a href={profile.resume} download className="primary-link">Resume (PDF) ↓</a>
-              {Object.entries(profile.links).map(([k, v]) => (
-                <a key={k} href={v} target="_blank" rel="noreferrer">{k} ↗</a>
-              ))}
-            </div>
-          </motion.div>
+          <div className="contact-wrap">
+            <motion.div {...fade} className="contact">
+              <p className="muted lead">Open to conversations about agentic AI, distributed systems and interesting engineering problems.</p>
+              <a className="big" href={`mailto:${profile.email}`}>{profile.email}</a>
+              <div className="links">
+                <a href={profile.resume} download className="primary-link">Resume (PDF) ↓</a>
+                {Object.entries(profile.links).map(([k, v]) => (
+                  <a key={k} href={v} target="_blank" rel="noreferrer">{k} ↗</a>
+                ))}
+              </div>
+            </motion.div>
+            <motion.img {...fade} transition={{ ...fade.transition, delay: 0.15 }} src="/me.jpg" alt="Sai Phani Pallapothu" className="contact-photo" loading="lazy" />
+          </div>
         </Section>
       </main>
       <footer>© {new Date().getFullYear()} Sai Phani Pallapothu</footer>

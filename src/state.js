@@ -4,16 +4,16 @@ export const sceneState = { active: 0 };
 
 export const SCENES = [
   {
-    title: "Agent orchestration",
-    text: "An LLM agent at the centre calls MCP tools (logs, alarms, code diffs, a knowledge base). Apollo Deployment Assistant triages failed deployments the same way.",
+    title: "A network of my interests",
+    text: "A neural network whose outputs are the things I love working on. Each forward pass lights up one: agentic AI, distributed systems, vision, NLP, RL and robotics, IoT, competitive programming, full stack.",
   },
   {
     title: "Rolling deployments across 5 regions",
     text: "A control plane sends deployment waves through queues to host fleets in five regions. This is the shape of Apollo lifecycle hooks and Host Control Service.",
   },
   {
-    title: "A neural network forward pass",
-    text: "Activations move layer by layer, as in the models behind RoverArm, diffusion shadow removal and PASTA inference classification.",
+    title: "Agent orchestration",
+    text: "An LLM agent at the centre calls MCP tools (logs, alarms, code diffs, a knowledge base), the way Apollo Deployment Assistant and OnCall Cortex investigate failures.",
   },
 ];
 
@@ -23,8 +23,8 @@ export const SECTION_SCENE = {
   interests: 0,
   experience: 1,
   projects: 2,
-  achievements: 2,
+  achievements: 0,
   skills: 1,
-  education: 2,
+  education: 0,
   contact: 0,
 };

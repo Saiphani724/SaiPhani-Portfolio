@@ -3,14 +3,18 @@ import { Canvas, useFrame } from "@react-three/fiber";
 import { Html } from "@react-three/drei";
 import * as THREE from "three";
 import { sceneState } from "./state.js";
+import { themeState } from "./themes.js";
+import { interests } from "./data.js";
 
 // ~120 nodes morph between three formations, each a picture of real work:
-// 0 agents + MCP tools, 1 multi-region rolling deployment, 2 neural-net forward pass.
+// 0 a neural net whose outputs are my interests, 1 multi-region rolling deployment, 2 agent + MCP tools.
 const N = 120;
+const INTERESTS = interests.map((i) => i.title);
+const NET = [6, 10, 12, INTERESTS.length];
 const TOOLS = ["logs", "alarms", "code diff", "knowledge base", "SQL", "deploy", "metrics", "tickets"];
-const LAYERS = [6, 12, 16, 12, 6, 3];
 const REGIONS = 5;
 const HOSTS = 16;
+const PACKETS = 30;
 
 const reduced = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -28,7 +32,8 @@ function blank() {
     pos: new Float32Array(N * 3),
     size: new Float32Array(N),
     kind: new Uint8Array(N),
-    meta: new Int16Array(N).fill(-1), // agents: tool #, infra: region*HOSTS+host, neural: layer
+    meta: new Int16Array(N).fill(-1), // net: layer, infra: region*HOSTS+host, agents: tool #
+    tag: new Int16Array(N).fill(-1), // net: interest index for output nodes
     edges: [],
     labels: [],
   };
@@ -42,38 +47,32 @@ function put(f, i, x, y, z, s, k, m = -1) {
   f.meta[i] = m;
 }
 
-function buildAgents() {
+function buildInterests() {
   const f = blank();
-  const r = rng(3);
-  put(f, 0, 0, 0, 0, 0.36, 0);
-  f.labels.push({ text: "agent", pos: [0, -0.7, 0] });
-  TOOLS.forEach((name, j) => {
-    const a = (j / TOOLS.length) * Math.PI * 2;
-    const i = j + 1;
-    put(f, i, Math.cos(a) * 2.6, Math.sin(a * 2) * 0.7, Math.sin(a) * 2.6, 0.14, 1, j);
-    f.edges.push([0, i]);
-    const [x, y, z] = at(f, i);
-    f.labels.push({ text: name, pos: [x * 1.16, y + 0.32, z * 1.16] });
-  });
-  const start = TOOLS.length + 1;
-  const M = N - start;
-  for (let i = start; i < N; i++) {
-    const k = i - start;
-    const y = 1 - ((k + 0.5) / M) * 2;
-    const rad = Math.sqrt(1 - y * y);
-    const th = k * 2.39996;
-    const R = 4 + r() * 0.7;
-    put(f, i, Math.cos(th) * rad * R, y * R * 0.75, Math.sin(th) * rad * R, 0.035, 2);
-    if (r() < 0.35) {
-      let best = 1;
-      let bd = Infinity;
-      for (let t = 1; t <= TOOLS.length; t++) {
-        const d = new THREE.Vector3(...at(f, t)).distanceTo(new THREE.Vector3(...at(f, i)));
-        if (d < bd) [bd, best] = [d, t];
+  const r = rng(9);
+  const L = NET.length;
+  const ids = [];
+  let i = 0;
+  NET.forEach((count, l) => {
+    const x = -3 + (l * 6) / (L - 1);
+    const out = l === L - 1;
+    const rad = out ? 2.1 : 0.2 + count * 0.12;
+    const layer = [];
+    for (let j = 0; j < count; j++) {
+      const a = (j / count) * Math.PI * 2 + (out ? Math.PI / count : 0);
+      const y = Math.cos(a) * rad;
+      const z = Math.sin(a) * rad;
+      put(f, i, x, y, z, out ? 0.15 : 0.085, out ? 1 : 0, l);
+      if (out) {
+        f.tag[i] = j;
+        f.labels.push({ text: INTERESTS[j], pos: [x + 0.35, y * 1.2, z * 1.2], interest: j });
       }
-      f.edges.push([best, i]);
+      layer.push(i++);
     }
-  }
+    ids.push(layer);
+  });
+  for (let l = 0; l < L - 1; l++) for (const a of ids[l]) for (const b of ids[l + 1]) f.edges.push([a, b]);
+  for (; i < N; i++) put(f, i, (r() - 0.5) * 11, (r() - 0.5) * 6, (r() - 0.5) * 6, 0.025, 2);
   return f;
 }
 
@@ -108,47 +107,64 @@ function buildInfra() {
   return f;
 }
 
-function buildNeural() {
+function buildAgents() {
   const f = blank();
-  const r = rng(9);
-  const L = LAYERS.length;
-  let i = 0;
-  const layerIdx = [];
-  LAYERS.forEach((count, l) => {
-    const x = -3.4 + (l * 6.8) / (L - 1);
-    const rad = 0.2 + count * 0.12;
-    const ids = [];
-    for (let j = 0; j < count; j++) {
-      const a = (j / count) * Math.PI * 2;
-      put(f, i, x, Math.cos(a) * rad, Math.sin(a) * rad, 0.09, 0, l);
-      ids.push(i++);
-    }
-    layerIdx.push(ids);
+  const r = rng(3);
+  put(f, 0, 0, 0, 0, 0.36, 0);
+  f.labels.push({ text: "agent", pos: [0, -0.7, 0] });
+  TOOLS.forEach((name, j) => {
+    const a = (j / TOOLS.length) * Math.PI * 2;
+    const i = j + 1;
+    put(f, i, Math.cos(a) * 2.6, Math.sin(a * 2) * 0.7, Math.sin(a) * 2.6, 0.14, 1, j);
+    f.edges.push([0, i]);
+    const [x, y, z] = at(f, i);
+    f.labels.push({ text: name, pos: [x * 1.16, y + 0.32, z * 1.16] });
   });
-  for (let l = 0; l < L - 1; l++) for (const a of layerIdx[l]) for (const b of layerIdx[l + 1]) f.edges.push([a, b]);
-  for (; i < N; i++) put(f, i, (r() - 0.5) * 11, (r() - 0.5) * 6, (r() - 0.5) * 6, 0.025, 2);
-  f.labels.push({ text: "input", pos: [-3.4, -1.35, 0] });
-  f.labels.push({ text: "output", pos: [3.4, -0.95, 0] });
+  const start = TOOLS.length + 1;
+  const M = N - start;
+  const a3 = new THREE.Vector3();
+  const b3 = new THREE.Vector3();
+  for (let i = start; i < N; i++) {
+    const k = i - start;
+    const y = 1 - ((k + 0.5) / M) * 2;
+    const rad = Math.sqrt(1 - y * y);
+    const th = k * 2.39996;
+    const R = 4 + r() * 0.7;
+    put(f, i, Math.cos(th) * rad * R, y * R * 0.75, Math.sin(th) * rad * R, 0.035, 2);
+    if (r() < 0.35) {
+      let best = 1;
+      let bd = Infinity;
+      for (let t = 1; t <= TOOLS.length; t++) {
+        const d = a3.set(...at(f, t)).distanceTo(b3.set(...at(f, i)));
+        if (d < bd) [bd, best] = [d, t];
+      }
+      f.edges.push([best, i]);
+    }
+  }
   return f;
 }
 
 const C = (h) => new THREE.Color(h);
-const PAL = [
-  { k: [C("#5eead4"), C("#a5b4fc"), C("#475569")], line: "#5eead4", lineOp: 0.32, pkt: "#ecfeff" },
-  { k: [C("#fbbf24"), C("#5eead4"), C("#475569"), C("#334155"), C("#a5b4fc")], lit: C("#fbbf24"), line: "#fbbf24", lineOp: 0.2, pkt: "#fde68a" },
-  { k: [C("#7c3aed"), C("#7c3aed"), C("#475569")], hot: C("#f5d0fe"), line: "#c084fc", lineOp: 0.09, pkt: "#fae8ff" },
-];
 const WHITE = C("#ffffff");
-const PACKETS = 30;
+function makePal(th) {
+  const h = th.h.map(C);
+  const slate = C("#475569");
+  return [
+    { k: [h[0].clone().multiplyScalar(0.5), h[0].clone().multiplyScalar(0.7), slate], hot: h[0].clone().lerp(WHITE, 0.55), line: h[0], lineOp: 0.1, pkt: h[0].clone().lerp(WHITE, 0.7) },
+    { k: [h[1], C(th.accent), slate, C("#334155"), C(th.accent2)], lit: h[1], line: h[1], lineOp: 0.2, pkt: h[1].clone().lerp(WHITE, 0.6) },
+    { k: [h[2], h[2].clone().lerp(WHITE, 0.45), slate], line: h[2], lineOp: 0.32, pkt: h[2].clone().lerp(WHITE, 0.8) },
+  ];
+}
 const wrap = (a) => ((((a + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) - Math.PI;
 
 function World() {
-  const F = useMemo(() => [buildAgents(), buildInfra(), buildNeural()], []);
+  const F = useMemo(() => [buildInterests(), buildInfra(), buildAgents()], []);
   const group = useRef();
   const mesh = useRef();
   const lineMats = [useRef(), useRef(), useRef()];
   const pktMats = [useRef(), useRef(), useRef()];
   const labels = useRef({});
+  const pal = useRef({ v: -1, p: null });
 
   const cur = useMemo(
     () => ({ pos: F[0].pos.slice(), size: F[0].size.slice(), col: new Float32Array(N * 3).fill(0.3), w: [1, 0, 0] }),
@@ -190,7 +206,7 @@ function World() {
   );
 
   // Agents send most packets between the hub and its tools; other scenes use any edge.
-  const pickEdge = (k) => (k === 0 && Math.random() < 0.7 ? Math.floor(Math.random() * TOOLS.length) : Math.floor(Math.random() * F[k].edges.length));
+  const pickEdge = (k) => (k === 2 && Math.random() < 0.7 ? Math.floor(Math.random() * TOOLS.length) : Math.floor(Math.random() * F[k].edges.length));
 
   useLayoutEffect(() => {
     for (let i = 0; i < N; i++) mesh.current.setColorAt(i, tmp.c.setRGB(0.3, 0.3, 0.3));
@@ -198,12 +214,27 @@ function World() {
   }, [tmp]);
 
   useFrame((state, rawDt) => {
+    if (pal.current.v !== themeState.v) {
+      pal.current = { v: themeState.v, p: makePal(themeState.theme) };
+      pal.current.p.forEach((p, k) => {
+        lineMats[k].current.color.copy(p.line);
+        pktMats[k].current.color.copy(p.pkt);
+      });
+    }
+    const P = pal.current.p;
     const speed = reduced ? 0.2 : 1;
     const dt = Math.min(rawDt, 0.05) * speed;
     const t = state.clock.elapsedTime * speed;
     const A = sceneState.active;
     const f = F[A];
-    const pal = PAL[A];
+    const pa = P[A];
+
+    // Interest network: a wave sweeps input -> output; each pass picks the next interest.
+    const L = NET.length;
+    const period = L + 1.5;
+    const front = ((t * 0.7) % period) - 0.5;
+    const chosen = Math.floor((t * 0.7) / period) % INTERESTS.length;
+    const arrived = front >= L - 1.3;
 
     for (let k = 0; k < 3; k++) cur.w[k] += ((k === A ? 1 : 0) - cur.w[k]) * Math.min(1, dt * 2);
 
@@ -214,25 +245,23 @@ function World() {
       const kind = f.kind[i];
       const m = f.meta[i];
       let size = f.size[i];
-      tmp.c.copy(pal.k[kind] || pal.k[0]);
+      tmp.c.copy(pa.k[kind] || pa.k[0]);
 
-      if (A === 0) {
-        if (kind === 0) size *= 1 + Math.sin(t * 2) * 0.06;
-        if (kind === 1) tmp.c.lerp(WHITE, 0.35 * (0.5 + 0.5 * Math.sin(t * 2.2 + m * 1.3)));
+      if (A === 0 && kind !== 2) {
+        let I = Math.exp(-((m - front) ** 2) * 1.6);
+        if (kind === 1) I = f.tag[i] === chosen ? (arrived ? 1 : I) : I * 0.2;
+        tmp.c.lerp(pa.hot, I);
+        size *= 1 + I * 0.55;
       } else if (A === 1 && kind === 3) {
         // Each region's rack fills host by host, staggered across regions: a rolling deployment.
         const region = Math.floor(m / HOSTS);
         const host = m % HOSTS;
         const p = ((t * 0.2 + region * 0.23) % 1.35) * HOSTS;
-        const lit = host < p ? 1 : 0;
-        const deploying = Math.abs(host - p) < 1 ? 1 : 0;
-        tmp.c.lerp(pal.lit, lit * 0.85);
-        size *= 1 + deploying * 0.6;
-      } else if (A === 2 && kind === 0) {
-        const front = ((t * 0.7) % (LAYERS.length + 1.5)) - 0.5;
-        const I = Math.exp(-((m - front) ** 2) * 1.6);
-        tmp.c.lerp(pal.hot, I);
-        size *= 1 + I * 0.55;
+        tmp.c.lerp(pa.lit, host < p ? 0.85 : 0);
+        size *= 1 + (Math.abs(host - p) < 1 ? 0.6 : 0);
+      } else if (A === 2) {
+        if (kind === 0) size *= 1 + Math.sin(t * 2) * 0.06;
+        if (kind === 1) tmp.c.lerp(WHITE, 0.35 * (0.5 + 0.5 * Math.sin(t * 2.2 + m * 1.3)));
       }
 
       cur.size[i] += (size - cur.size[i]) * s;
@@ -251,7 +280,7 @@ function World() {
 
     for (let k = 0; k < 3; k++) {
       const vis = cur.w[k] ** 3;
-      lineMats[k].current.opacity = vis * PAL[k].lineOp;
+      lineMats[k].current.opacity = vis * P[k].lineOp;
       pktMats[k].current.opacity = vis;
       if (vis < 0.01) continue;
       const arr = pktGeos[k].attributes.position.array;
@@ -268,25 +297,30 @@ function World() {
       pktGeos[k].attributes.position.needsUpdate = true;
     }
 
-    for (const { el, k } of Object.values(labels.current)) if (el) el.style.opacity = String(cur.w[k] ** 5);
+    for (const { el, k, interest } of Object.values(labels.current)) {
+      if (!el) continue;
+      const hot = k === 0 && interest === chosen && arrived;
+      el.style.opacity = String(cur.w[k] ** 5 * (k === 0 && !hot ? 0.6 : 1));
+      el.classList.toggle("hot", hot);
+    }
 
     // Placement: scene sits right of the text on wide screens, centred and smaller on phones.
     const g = group.current;
     const wide = state.size.width / state.size.height > 1.1;
-    const tx = wide ? 2.4 : 0;
+    const tx = wide ? (A === 0 ? 2 : 2.4) : 0;
     const ty = wide ? 0 : 0.9;
-    const ts = wide ? 0.95 : 0.62;
+    const ts = wide ? 0.95 : 0.6;
     g.position.x += (tx - g.position.x) * dt * 3;
     g.position.y += (ty - g.position.y) * dt * 3;
     g.scale.setScalar(g.scale.x + (ts - g.scale.x) * dt * 3);
 
-    if (A === 2) {
+    if (A === 0) {
       g.rotation.y = wrap(g.rotation.y);
-      g.rotation.y += (Math.sin(t * 0.25) * 0.35 - 0.3 - g.rotation.y) * dt * 1.5;
+      g.rotation.y += (Math.sin(t * 0.25) * 0.35 - 0.35 - g.rotation.y) * dt * 1.5;
     } else {
       g.rotation.y += dt * 0.12;
     }
-    g.rotation.x += ((A === 1 ? 0.38 : 0.16) + state.pointer.y * 0.12 - g.rotation.x) * dt * 2;
+    g.rotation.x += ((A === 1 ? 0.38 : 0.12) + state.pointer.y * 0.12 - g.rotation.x) * dt * 2;
 
     const cam = state.camera;
     cam.position.x += (state.pointer.x * 0.7 - cam.position.x) * dt * 2;
@@ -301,12 +335,12 @@ function World() {
       </instancedMesh>
       {edgeGeos.map((g, k) => (
         <lineSegments key={`l${k}`} geometry={g}>
-          <lineBasicMaterial ref={lineMats[k]} color={PAL[k].line} transparent opacity={0} depthWrite={false} />
+          <lineBasicMaterial ref={lineMats[k]} transparent opacity={0} depthWrite={false} />
         </lineSegments>
       ))}
       {pktGeos.map((g, k) => (
         <points key={`p${k}`} geometry={g}>
-          <pointsMaterial ref={pktMats[k]} color={PAL[k].pkt} size={0.11} sizeAttenuation transparent opacity={0} depthWrite={false} blending={THREE.AdditiveBlending} />
+          <pointsMaterial ref={pktMats[k]} size={0.11} sizeAttenuation transparent opacity={0} depthWrite={false} blending={THREE.AdditiveBlending} />
         </points>
       ))}
       {F.map((f, k) =>
@@ -316,7 +350,7 @@ function World() {
               className={`label3d s${k}`}
               style={{ opacity: 0 }}
               ref={(el) => {
-                labels.current[`${k}-${j}`] = { el, k };
+                labels.current[`${k}-${j}`] = { el, k, interest: lb.interest };
               }}
             >
               {lb.text}

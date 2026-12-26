@@ -109,7 +109,6 @@ function buildInfra() {
     const a = ((i - start) / Q) * Math.PI * 2;
     put(f, i, Math.cos(a) * 1.05, Math.sin(a * 3) * 0.06, Math.sin(a) * 1.05, 0.035, 4);
   }
-  f.labels.push({ text: "queue", pos: [0, 0.32, 1.25], node: start });
   return f;
 }
 
